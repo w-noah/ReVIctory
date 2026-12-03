@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - name: Toolchain info
+        run: |
+          rustc --version
+          cargo --version
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --locked --release -p victory
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path out -Force | Out-Null
+          Copy-Item target/release/victory.exe out/
+          if (Test-Path target/release/victory.pdb) { Copy-Item target/release/victory.pdb out/ }
+          Get-ChildItem out | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victory-release
+          path: out/*
+          if-no-files-found: error
